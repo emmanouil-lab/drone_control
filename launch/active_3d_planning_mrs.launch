@@ -1,0 +1,222 @@
+<launch>
+
+  <arg name="uav_name" default="uav1"/>
+  <arg name="map_frame" default="map"/>
+  <arg name="planner_frame" default="odom"/>
+  <arg name="control_frame" default="$(arg uav_name)/local_origin"/>
+  <arg name="raw_odom_topic" default="/$(arg uav_name)/estimation_manager/odom_main"/>
+  <arg name="odom_topic" default="/active_3d_planning/odometry"/>
+  <arg name="use_rtabmap_odom" default="false"/>
+  <arg name="planner_rebase_odometry" default="true"/>
+  <arg name="planner_publish_map_to_odom_tf" default="false"/>
+  <arg name="planner_publish_odom_tf" default="true"/>
+  <arg name="replan_tracking_odom_topic" default=""/>
+  <arg name="rgb_topic"
+       default="/$(arg uav_name)/front_rgbd/color/image_raw"/>
+  <arg name="depth_topic"
+       default="/$(arg uav_name)/front_rgbd/aligned_depth_to_color/image_raw"/>
+  <arg name="camera_info_topic"
+       default="/$(arg uav_name)/front_rgbd/aligned_depth_to_color/camera_info"/>
+  <arg name="pointcloud_topic" default="/points"/>
+  <arg name="esdf_topic"
+       default="/esdf_server/esdf_map_out"/>
+  <arg name="tsdf_topic"
+       default="/esdf_server/tsdf_map_out"/>
+  <arg name="planner_config" default="$(find drone_control)/config/active_3d_planning_mrs.yaml"/>
+  <arg name="planner_command_topic" default="/$(arg uav_name)/active_3d_planning/command_trajectory"/>
+  <arg name="mrs_reference_topic" default="/$(arg uav_name)/control_manager/reference"/>
+  <arg name="use_best_view_heading" default="true"/>
+  <arg name="best_view_topic" default="/best_view_point"/>
+  <arg name="look_at_body_frame" default="$(arg uav_name)/fcu_untilted"/>
+  <arg name="look_at_camera_optical_frame"
+       default="$(arg uav_name)/front_rgbd/color_optical"/>
+  <arg name="best_view_min_xy_dist" default="0.05"/>
+  <arg name="use_camera_yaw_offset" default="false"/>
+  <arg name="reference_publish_hz" default="20.0"/>
+  <arg name="use_fixed_altitude" default="false"/>
+  <arg name="fixed_altitude" default="1.5"/>
+  <arg name="fixed_altitude_tolerance" default="0.05"/>
+  <arg name="fixed_altitude_rate" default="0.5"/>
+  <arg name="deferred_stack_enabled" default="false"/>
+  <arg name="deferred_stack_ready_topic"
+       default="/active_3d_planning/deferred_stack_ready"/>
+  <arg name="deferred_stack_motion_threshold" default="0.05"/>
+  <arg name="deferred_stack_gate_heading_source" default="trajectory"/>
+  <arg name="deferred_stack_disable_best_view_during_gate" default="true"/>
+  <arg name="ignore_trajectory_heading_for_moving_trajectory" default="true"/>
+  <arg name="deferred_stack_align_before_launch" default="true"/>
+  <arg name="deferred_stack_alignment_heading_source" default="trajectory"/>
+  <arg name="deferred_stack_alignment_threshold" default="0.15"/>
+  <arg name="deferred_stack_alignment_hold_time" default="0.0"/>
+  <arg name="deferred_stack_startup_delay" default="5.0"/>
+  <arg name="deferred_rtabmap_launch"
+       default="$(find rtabmap_runner)/launch/sim_rtabmap_mrs.launch"/>
+  <arg name="deferred_view_planner_launch"
+       default="$(find view_planning)/launch/view_point_planner.launch"/>
+  <arg name="auto_start_planner" default="true"/>
+  <arg name="planner_start_delay" default="8.0"/>
+  <arg name="planner_start_timeout" default="30.0"/>
+  <arg name="planner_start_min_altitude" default="1.0"/>
+  <arg name="enable_rviz" default="true"/>
+  <arg name="planner_z_min" default="-0.8"/>
+  <arg name="planner_z_max" default="1.8"/>
+
+  <!-- Bounds are interpreted in the planner frame. In the canonical setup the
+       planner runs in local odom, so this band should match the expected
+       operating altitude above the takeoff origin. -->
+  <rosparam param="map_bounding_volume" subst_value="true">
+    x_min: -15.0
+    x_max: 25.0
+    y_min: -20.0
+    y_max: 20.0
+    z_min: $(arg planner_z_min)
+    z_max: $(arg planner_z_max)
+  </rosparam>
+
+  <rosparam param="target_bounding_volume" subst_value="true">
+    x_min: -15.0
+    x_max: 25.0
+    y_min: -20.0
+    y_max: 20.0
+    z_min: $(arg planner_z_min)
+    z_max: $(arg planner_z_max)
+  </rosparam>
+
+  <!-- Optional map -> odom publisher for standalone testing.
+       In the integrated stack RTAB-Map owns map -> odom, while the planner
+       odometry chain owns odom -> uav1/fcu. -->
+  <node if="$(arg planner_publish_map_to_odom_tf)"
+        pkg="tf"
+        type="static_transform_publisher"
+        name="map_to_odom_tf"
+        args="0 0 0 0 0 0 $(arg map_frame) $(arg planner_frame) 100"/>
+
+  <node unless="$(arg use_rtabmap_odom)"
+        pkg="drone_control"
+        type="odometry_frame_adapter.py"
+        name="planner_odometry_adapter"
+        output="screen">
+    <param name="in_topic" value="$(arg raw_odom_topic)"/>
+    <param name="out_topic" value="$(arg odom_topic)"/>
+    <param name="target_frame" value="$(arg planner_frame)"/>
+    <param name="target_child_frame" value="$(arg uav_name)/fcu"/>
+    <param name="rebase_to_initial_pose" value="$(arg planner_rebase_odometry)"/>
+    <param name="rebase_with_rotation" value="false"/>
+  </node>
+
+  <node if="$(arg planner_publish_odom_tf)"
+        pkg="drone_control"
+        type="odometry_to_tf.py"
+        name="planner_odometry_tf"
+        output="screen">
+    <param name="odom_topic" value="$(arg odom_topic)"/>
+    <param name="parent_frame" value="$(arg planner_frame)"/>
+    <param name="child_frame" value="$(arg uav_name)/fcu"/>
+  </node>
+
+  <group ns="active_3d_planning">
+    <node name="planner_node"
+          pkg="active_3d_planning_app_reconstruction"
+          type="reconstruction_planner_node"
+          output="screen">
+
+      <remap from="planner_node/esdf_map_in" to="$(arg esdf_topic)" />
+      <remap from="planner_node/tsdf_map_in" to="$(arg tsdf_topic)" />
+      <remap from="odometry" to="$(arg odom_topic)" />
+      <remap from="command/trajectory" to="$(arg planner_command_topic)" />
+
+      <param name="use_tf_transforms" value="false" />
+      <param name="tsdf_voxel_size" value="0.15" />
+      <param name="tsdf_voxels_per_side" value="16" />
+      <param name="update_mesh_every_n_sec" value="0.0" />
+      <param name="publish_traversable" value="false" />
+      <param name="publish_pointclouds" value="false" />
+
+      <rosparam command="load" file="$(arg planner_config)" />
+      <param name="replan_tracking_odometry_topic"
+             value="$(arg replan_tracking_odom_topic)" />
+      <param name="visualization_frame" value="$(arg planner_frame)" />
+    </node>
+  </group>
+
+  <node name="multidof_to_mrs_reference"
+        pkg="drone_control"
+        type="multidof_to_mrs_reference.py"
+        output="screen">
+    <param name="in_topic" value="$(arg planner_command_topic)" />
+    <param name="out_topic" value="$(arg mrs_reference_topic)" />
+    <param name="source_frame" value="$(arg planner_frame)" />
+    <param name="control_frame" value="$(arg control_frame)" />
+    <param name="publish_hz" value="$(arg reference_publish_hz)" />
+    <param name="use_fixed_altitude" value="$(arg use_fixed_altitude)" />
+    <param name="fixed_altitude" value="$(arg fixed_altitude)" />
+    <param name="fixed_altitude_tolerance" value="$(arg fixed_altitude_tolerance)" />
+    <param name="fixed_altitude_rate" value="$(arg fixed_altitude_rate)" />
+    <param name="transform_timeout" value="0.2" />
+    <param name="use_tf" value="true" />
+    <param name="use_latest_tf_fallback" value="true" />
+    <param name="hold_last_point" value="true" />
+    <param name="use_best_view_heading" value="$(arg use_best_view_heading)" />
+    <param name="best_view_topic" value="$(arg best_view_topic)" />
+    <param name="body_frame" value="$(arg look_at_body_frame)" />
+    <param name="camera_optical_frame"
+           value="$(arg look_at_camera_optical_frame)" />
+    <param name="best_view_min_xy_dist" value="$(arg best_view_min_xy_dist)" />
+    <param name="use_camera_yaw_offset" value="$(arg use_camera_yaw_offset)" />
+    <param name="wait_for_motion_gate" value="$(arg deferred_stack_enabled)" />
+    <param name="motion_gate_topic" value="$(arg deferred_stack_ready_topic)" />
+    <param name="gate_heading_source"
+           value="$(arg deferred_stack_gate_heading_source)" />
+    <param name="disable_best_view_during_gate"
+           value="$(arg deferred_stack_disable_best_view_during_gate)" />
+    <param name="ignore_trajectory_heading_for_moving_trajectory"
+           value="$(arg ignore_trajectory_heading_for_moving_trajectory)" />
+    <param name="moving_trajectory_position_threshold"
+           value="$(arg deferred_stack_motion_threshold)" />
+  </node>
+
+  <node if="$(arg deferred_stack_enabled)"
+        name="deferred_stack_launcher"
+        pkg="drone_control"
+        type="deferred_stack_launcher.py"
+        output="screen">
+    <param name="trajectory_topic" value="$(arg planner_command_topic)" />
+    <param name="odom_topic" value="$(arg odom_topic)" />
+    <param name="ready_topic" value="$(arg deferred_stack_ready_topic)" />
+    <param name="wait_for_heading_alignment"
+           value="$(arg deferred_stack_align_before_launch)" />
+    <param name="heading_source"
+           value="$(arg deferred_stack_alignment_heading_source)" />
+    <param name="heading_alignment_threshold"
+           value="$(arg deferred_stack_alignment_threshold)" />
+    <param name="heading_alignment_hold_time"
+           value="$(arg deferred_stack_alignment_hold_time)" />
+    <param name="startup_delay" value="$(arg deferred_stack_startup_delay)" />
+    <param name="moving_trajectory_position_threshold"
+           value="$(arg deferred_stack_motion_threshold)" />
+    <param name="rtabmap_launch" value="$(arg deferred_rtabmap_launch)" />
+    <param name="view_planner_launch" value="$(arg deferred_view_planner_launch)" />
+  </node>
+
+  <node if="$(arg auto_start_planner)"
+        name="planner_autostart"
+        pkg="drone_control"
+        type="planner_autostart.py"
+        output="screen">
+    <param name="service_topic"
+           value="/active_3d_planning/planner_node/toggle_running" />
+    <param name="wait_for_topic" value="$(arg odom_topic)" />
+    <param name="wait_for_service_timeout" value="$(arg planner_start_timeout)" />
+    <param name="wait_for_topic_timeout" value="$(arg planner_start_timeout)" />
+    <param name="wait_for_altitude_topic" value="$(arg raw_odom_topic)" />
+    <param name="wait_for_min_altitude" value="$(arg planner_start_min_altitude)" />
+    <param name="startup_delay" value="$(arg planner_start_delay)" />
+  </node>
+
+  <node if="$(arg enable_rviz)"
+        type="rviz"
+        name="rviz_voxblox"
+        pkg="rviz"
+        args="-d $(find active_3d_planning_app_reconstruction)/cfg/experiments/experiment_visualization.rviz" />
+
+</launch>

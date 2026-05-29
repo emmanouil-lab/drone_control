@@ -1,0 +1,127 @@
+# Planner config tuned for the local MRS + Realsense + Voxblox stack.
+
+# Let the planner continue once the tracker is close enough to the final point,
+# but keep the position threshold tight enough to avoid instant replanning.
+replan_pos_threshold: 0.35
+replan_yaw_threshold: -1.0
+publish_trajectory_yaw: false
+publish_yaw_for_stationary_trajectory: false
+stationary_replan_yaw_threshold: 0.15
+stationary_trajectory_position_threshold: 0.05
+
+max_new_segments: 0
+min_new_segments: 1
+max_new_tries: 30
+min_new_tries: 12
+min_new_value: 0
+expand_batch: 4
+bootstrap_first_trajectory: false
+bootstrap_face_direction: true
+# 0.0 means: execute one stationary yaw segment before allowing translation.
+# Set a positive value (in rad) only if you explicitly want a longer startup scan.
+bootstrap_min_stationary_yaw: 0.0
+bootstrap_force_sampling_on_stall: true
+bootstrap_forced_sampling_expansions: 36
+bootstrap_force_sampling_mode: "forward_fov"
+startup_no_moving_child_retries: 4
+
+verbose: true
+verbose_modules: true
+build_modules_on_init: true
+visualize: true
+visualize_gain: true
+highlight_executed_trajectory: true
+visualization_frame: "odom"
+
+map:
+  type: "VoxbloxMap"
+
+system_constraints:
+  v_max: 2.4
+  a_max: 2.0
+  yaw_rate_max: 1.0
+  yaw_accel_max: 1.0
+  # Keep a wider ESDF safety bubble so the planner does not skim furniture.
+  collision_radius: 0.6
+
+trajectory_generator:
+  collision_optimistic: false
+  bounding_volume_args: "/map_bounding_volume"
+  # Also treat the space around the current pose more conservatively.
+  clearing_radius: 0.85
+
+  type: "RRTStar"
+  all_semgents_feasible: false
+  crop_segments: true
+  # Stop cropped segments earlier once they approach an obstacle.
+  crop_margin: 0.3
+  crop_min_length: 0.2
+  min_path_length: 0.2
+  max_extension_range: 1.8
+  maximum_tries: 600
+  sampling_rate: 20.0
+  planar_motion: false
+  sample_yaw: false
+
+  # Startup-only bootstrap: first try to grow the tree inside the forward FOV,
+  # then return to the nominal semilocal/global behavior.
+  initial_sampling_mode: "forward_fov"
+  initial_sampling_expansions: 36
+  forward_sampling_radius_min: 0.35
+  forward_sampling_radius_max: 1.0
+  forward_sampling_horizontal_half_angle: 0.65
+  forward_sampling_vertical_half_angle: 0.30
+
+  sampling_mode: "semilocal"
+  semilocal_sampling_count: 1
+  semilocal_sampling_radius_max: 1.5
+  semilocal_sampling_radius_min: 0.55
+
+  rewire_root: true
+  rewire_intermediate: true
+  reinsert_root: true
+  max_rewire_range: 1.8
+  # Enforce sparser gain/tree samples so nearby candidate gains are not packed.
+  max_density_range: 0.3
+  n_neighbors: 12
+
+  generator_updater:
+    type: "RecheckCollision"
+
+trajectory_evaluator:
+  type: "RRTStarEvaluatorAdapter"
+
+  following_evaluator:
+    type: "ContinuousYawPlanningEvaluator"
+    n_directions: 10
+    n_sections_fov: 3
+    update_range: 2.5
+    update_gain: 0.0
+    update_sections_separate: false
+
+    following_evaluator:
+      type: "NaiveEvaluator"
+      visualize_sensor_view: true
+      bounding_volume_args: "/target_bounding_volume"
+
+      sensor_model:
+        type: "IterativeRayCaster"
+        sampling_time: 0.0
+        ray_length: 4.5
+        focal_length: 320.0
+        resolution_x: 640
+        resolution_y: 480
+        downsampling_factor: 6.0
+
+      cost_computer:
+        type: "SegmentTime"
+
+      value_computer:
+        type: "GlobalNormalizedGain"
+
+      next_selector:
+        type: "SubsequentBest"
+
+back_tracker:
+  type: "Reverse"
+  stack_size: 10

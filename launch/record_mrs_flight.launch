@@ -1,0 +1,30 @@
+<launch>
+  <arg name="uav_name" default="uav1"/>
+  <arg name="duration_sec" default="300.0"/>
+  <arg name="sample_hz" default="20.0"/>
+  <arg name="output_dir" default="/workspaces/View_planning_ws/flight_records"/>
+  <arg name="run_name" default=""/>
+  <arg name="odom_topic" default="/$(arg uav_name)/estimation_manager/odom_main"/>
+  <arg name="reference_topic" default="/$(arg uav_name)/control_manager/reference"/>
+  <arg name="loop_reference_topic" default="/$(arg uav_name)/loop/reference"/>
+  <arg name="trajectory_reference_topic" default="/$(arg uav_name)/control_manager/trajectory_reference"/>
+  <arg name="target_frame" default="$(arg uav_name)/local_origin"/>
+  <arg name="child_frame" default="$(arg uav_name)/fcu"/>
+
+  <node pkg="drone_control"
+        type="mrs_flight_recorder.py"
+        name="mrs_flight_recorder"
+        output="screen">
+    <param name="uav_name" value="$(arg uav_name)"/>
+    <param name="odom_topic" value="$(arg odom_topic)"/>
+    <param name="reference_topic" value="$(arg reference_topic)"/>
+    <param name="loop_reference_topic" value="$(arg loop_reference_topic)"/>
+    <param name="trajectory_reference_topic" value="$(arg trajectory_reference_topic)"/>
+    <param name="target_frame" value="$(arg target_frame)"/>
+    <param name="child_frame" value="$(arg child_frame)"/>
+    <param name="duration_sec" value="$(arg duration_sec)"/>
+    <param name="sample_hz" value="$(arg sample_hz)"/>
+    <param name="output_dir" value="$(arg output_dir)"/>
+    <param name="run_name" value="$(arg run_name)"/>
+  </node>
+</launch>

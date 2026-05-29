@@ -1,0 +1,68 @@
+<launch>
+  <arg name="uav_name" default="uav1"/>
+  <arg name="input_file"/>
+
+  <!-- Direct MRS command. Do not run another publisher on this topic at the same time. -->
+  <arg name="topic" default="/$(arg uav_name)/control_manager/reference"/>
+  <arg name="frame_id" default="$(arg uav_name)/local_origin"/>
+  <arg name="default_frame_id" default="$(arg frame_id)"/>
+
+  <!-- Replay timing and placement. -->
+  <arg name="speed_scale" default="1.0"/>
+  <arg name="start_delay" default="0.0"/>
+  <arg name="loop" default="false"/>
+  <arg name="relative_to_current" default="false"/>
+  <arg name="target_frame" default="$(arg frame_id)"/>
+  <arg name="child_frame" default="$(arg uav_name)/fcu"/>
+
+  <!-- Altitude: csv keeps recorded z, fixed overrides it. -->
+  <arg name="altitude_source" default="csv"/>
+  <arg name="fixed_altitude" default="1.5"/>
+
+  <!-- In-memory filtering of the recorded CSV before replay. -->
+  <arg name="filter_enabled" default="true"/>
+  <arg name="filter_min_distance" default="0.25"/>
+  <arg name="filter_simplify_tolerance" default="0.10"/>
+  <arg name="filter_max_distance" default="0.50"/>
+  <arg name="filter_smoothing_window" default="3"/>
+  <arg name="filter_smoothing_passes" default="1"/>
+  <arg name="filter_retime" default="true"/>
+  <arg name="filter_speed_mps" default="0.5"/>
+
+  <!-- Passive yaw: recompute heading from the final replay path. -->
+  <arg name="heading_mode" default="path"/>
+  <arg name="heading_rate_limit" default="1.5"/>
+  <arg name="yaw_offset" default="0.0"/>
+
+  <node pkg="drone_control"
+        type="mrs_flight_replay.py"
+        name="filtered_path_yaw_replay"
+        output="screen">
+    <param name="uav_name" value="$(arg uav_name)"/>
+    <param name="input_file" value="$(arg input_file)"/>
+    <param name="mode" value="reference"/>
+    <param name="topic" value="$(arg topic)"/>
+    <param name="frame_id" value="$(arg frame_id)"/>
+    <param name="default_frame_id" value="$(arg default_frame_id)"/>
+    <param name="speed_scale" value="$(arg speed_scale)"/>
+    <param name="yaw_offset" value="$(arg yaw_offset)"/>
+    <param name="start_delay" value="$(arg start_delay)"/>
+    <param name="loop" value="$(arg loop)"/>
+    <param name="relative_to_current" value="$(arg relative_to_current)"/>
+    <param name="target_frame" value="$(arg target_frame)"/>
+    <param name="child_frame" value="$(arg child_frame)"/>
+    <param name="altitude_source" value="$(arg altitude_source)"/>
+    <param name="fixed_altitude" value="$(arg fixed_altitude)"/>
+    <param name="filter_enabled" value="$(arg filter_enabled)"/>
+    <param name="filter_min_distance" value="$(arg filter_min_distance)"/>
+    <param name="filter_simplify_tolerance" value="$(arg filter_simplify_tolerance)"/>
+    <param name="filter_max_distance" value="$(arg filter_max_distance)"/>
+    <param name="filter_smoothing_window" value="$(arg filter_smoothing_window)"/>
+    <param name="filter_smoothing_passes" value="$(arg filter_smoothing_passes)"/>
+    <param name="filter_retime" value="$(arg filter_retime)"/>
+    <param name="filter_speed_mps" value="$(arg filter_speed_mps)"/>
+    <param name="filter_heading_mode" value="preserve"/>
+    <param name="heading_mode" value="$(arg heading_mode)"/>
+    <param name="heading_rate_limit" value="$(arg heading_rate_limit)"/>
+  </node>
+</launch>

@@ -1,0 +1,73 @@
+<launch>
+
+  <arg name="enable_pause_keyboard" default="false"/>
+  <arg name="pause_keyboard_launch_prefix" default="xterm -hold -e"/>
+
+  <group ns="uav1">
+    <!-- 1) Loop reference generator -->
+    <node pkg="drone_control"
+          type="mrs_loop_trajectory.py"
+          name="mrs_loop_trajectory"
+          output="screen">
+
+      <param name="loop_size" value="2.0"/>
+      <param name="z_ref" value="1.3"/>
+      <param name="speed" value="0.5"/>
+      <param name="rate" value="20.0"/>
+
+      <param name="frame_id" value="uav1/local_origin"/>
+      <param name="odom_topic" value="/uav1/estimation_manager/odom_main"/>
+      <param name="reference_topic" value="/uav1/loop/reference"/>
+      <param name="pause_topic" value="/uav1/debug/pause_motion"/>
+
+    </node>
+
+    <!-- 2) Mixer: loop + best_view_point -> MPC trajectory_reference -->
+    <node pkg="drone_control"
+          type="mrs_loop_iglov_mixer.py"
+          name="mrs_loop_iglov_mixer"
+          output="screen">
+
+      <param name="uav_name" value="uav1"/>
+
+      <param name="loop_ref_topic" value="/uav1/loop/reference"/>
+      <param name="best_view_topic" value="/best_view_point"/>
+
+      <param name="traj_topic" value="/uav1/control_manager/trajectory_reference"/>
+      <param name="control_frame" value="uav1/local_origin"/>
+
+      <param name="body_frame" value="uav1/fcu_untilted"/>
+      <param name="camera_optical_frame" value="uav1/front_rgbd/color_optical"/>
+
+      <param name="publish_hz" value="10.0"/>
+      <param name="dt" value="0.1"/>
+      <param name="use_prev_point" value="true"/>
+      <param name="min_xy_dist" value="0"/>
+      <param name="pause_topic" value="/uav1/debug/pause_motion"/>
+    </node>
+
+    <!-- 3) Debug pause/resume toggle -->
+    <node pkg="drone_control"
+          type="mrs_pause_toggle.py"
+          name="mrs_pause_toggle"
+          output="screen">
+
+      <param name="pause_topic" value="/uav1/debug/pause_motion"/>
+      <param name="start_paused" value="false"/>
+    </node>
+
+    <!-- 4) Optional keyboard console: p/space toggle, s state, q quit -->
+    <node if="$(arg enable_pause_keyboard)"
+          pkg="drone_control"
+          type="mrs_pause_keyboard.py"
+          name="mrs_pause_keyboard"
+          output="screen"
+          launch-prefix="$(arg pause_keyboard_launch_prefix)">
+
+      <param name="toggle_service" value="mrs_pause_toggle/toggle"/>
+      <param name="state_service" value="mrs_pause_toggle/state"/>
+    </node>
+
+  </group>
+
+</launch>

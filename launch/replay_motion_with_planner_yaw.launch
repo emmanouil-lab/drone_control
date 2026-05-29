@@ -1,0 +1,84 @@
+<launch>
+  <arg name="uav_name" default="uav1"/>
+  <arg name="input_file"/>
+
+  <!-- Replays only the recorded x/y/z motion into an internal topic. -->
+  <arg name="motion_reference_topic" default="/$(arg uav_name)/motion/reference"/>
+  <arg name="motion_frame" default="$(arg uav_name)/local_origin"/>
+  <arg name="speed_scale" default="1"/>
+  <arg name="start_delay" default="0.0"/>
+  <arg name="loop" default="false"/>
+  <arg name="relative_to_current" default="false"/>
+  <arg name="altitude_source" default="fixed"/>
+  <arg name="fixed_altitude" default="1.1"/>
+  <arg name="filter_enabled" default="false"/>
+  <arg name="filter_min_distance" default="0.25"/>
+  <arg name="filter_simplify_tolerance" default="0.10"/>
+  <arg name="filter_max_distance" default="0.50"/>
+  <arg name="filter_smoothing_window" default="3"/>
+  <arg name="filter_smoothing_passes" default="1"/>
+  <arg name="filter_retime" default="true"/>
+  <arg name="filter_speed_mps" default="0.5"/>
+  <arg name="filter_heading_mode" default="preserve"/>
+
+  <!-- Planner yaw source. The mixer computes heading from this point. -->
+  <arg name="best_view_topic" default="/best_view_point"/>
+  <arg name="control_frame" default="$(arg uav_name)/local_origin"/>
+  <arg name="body_frame" default="$(arg uav_name)/fcu_untilted"/>
+  <arg name="camera_optical_frame" default="$(arg uav_name)/front_rgbd/color_optical"/>
+
+  <!-- Final command to MRS. -->
+  <arg name="trajectory_topic" default="/$(arg uav_name)/control_manager/trajectory_reference"/>
+  <arg name="publish_hz" default="10.0"/>
+  <arg name="dt" default="0.1"/>
+  <arg name="pause_topic" default="/$(arg uav_name)/debug/pause_motion"/>
+
+  <group ns="$(arg uav_name)">
+    <node pkg="drone_control"
+          type="mrs_flight_replay.py"
+          name="recorded_motion_replay"
+          output="screen">
+      <param name="uav_name" value="$(arg uav_name)"/>
+      <param name="input_file" value="$(arg input_file)"/>
+      <param name="mode" value="reference"/>
+      <param name="topic" value="$(arg motion_reference_topic)"/>
+      <param name="frame_id" value="$(arg motion_frame)"/>
+      <param name="default_frame_id" value="$(arg motion_frame)"/>
+      <param name="speed_scale" value="$(arg speed_scale)"/>
+      <param name="start_delay" value="$(arg start_delay)"/>
+      <param name="loop" value="$(arg loop)"/>
+      <param name="relative_to_current" value="$(arg relative_to_current)"/>
+      <param name="target_frame" value="$(arg control_frame)"/>
+      <param name="child_frame" value="$(arg uav_name)/fcu"/>
+      <param name="altitude_source" value="$(arg altitude_source)"/>
+      <param name="fixed_altitude" value="$(arg fixed_altitude)"/>
+      <param name="filter_enabled" value="$(arg filter_enabled)"/>
+      <param name="filter_min_distance" value="$(arg filter_min_distance)"/>
+      <param name="filter_simplify_tolerance" value="$(arg filter_simplify_tolerance)"/>
+      <param name="filter_max_distance" value="$(arg filter_max_distance)"/>
+      <param name="filter_smoothing_window" value="$(arg filter_smoothing_window)"/>
+      <param name="filter_smoothing_passes" value="$(arg filter_smoothing_passes)"/>
+      <param name="filter_retime" value="$(arg filter_retime)"/>
+      <param name="filter_speed_mps" value="$(arg filter_speed_mps)"/>
+      <param name="filter_heading_mode" value="$(arg filter_heading_mode)"/>
+    </node>
+
+    <node pkg="drone_control"
+          type="mrs_loop_iglov_mixer.py"
+          name="planner_yaw_mixer"
+          output="screen">
+      <param name="uav_name" value="$(arg uav_name)"/>
+      <param name="loop_ref_topic" value="$(arg motion_reference_topic)"/>
+      <param name="best_view_topic" value="$(arg best_view_topic)"/>
+      <param name="traj_topic" value="$(arg trajectory_topic)"/>
+      <param name="control_frame" value="$(arg control_frame)"/>
+      <param name="body_frame" value="$(arg body_frame)"/>
+      <param name="camera_optical_frame" value="$(arg camera_optical_frame)"/>
+      <param name="publish_hz" value="$(arg publish_hz)"/>
+      <param name="dt" value="$(arg dt)"/>
+      <param name="use_prev_point" value="true"/>
+      <param name="min_xy_dist" value="0.0"/>
+      <param name="pause_topic" value="$(arg pause_topic)"/>
+    </node>
+  </group>
+</launch>

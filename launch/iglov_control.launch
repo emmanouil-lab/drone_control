@@ -1,0 +1,23 @@
+<launch>
+
+  <group ns="uav1">
+<node pkg="drone_control"
+      type="mrs_loop_trajectory.py"
+      name="mrs_loop_trajectory"
+      output="screen">
+
+      
+    <param name="loop_size"        value="2.0"/>
+    <param name="z_ref"            value="1.5"/>
+    <param name="speed"            value="0.5"/>
+    <param name="rate"             value="20.0"/>
+    <param name="frame_id"         value="uav1/local_origin"/>
+    <param name="odom_topic"       value="/uav1/estimation_manager/odom_main"/>
+    <param name="reference_topic"  value="/uav1/control_manager/reference"/>
+</node>
+
+
+  </group>
+
+</launch>
+
